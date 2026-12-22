@@ -56,14 +56,19 @@ extension AgentCLI {
         private let locate: @Sendable () async -> URL?
         private let environment: [String: String]
         private let timeout: Duration
+        private let retries: Int?
         private let log: @Sendable (String) -> Void
 
+        /// - Parameter retries: Forwarded as `--retries` to CLIs that support internal retry control
+        ///   (currently Mu). Leave `nil` to keep the CLI's default retries, or pass `0` when the
+        ///   host app enforces its own retry/fallback budget.
         public init(
             _ cli: AgentCLI,
             identity: AppIdentity,
             locate: (@Sendable () async -> URL?)? = nil,
             environment: [String: String] = ProcessInfo.processInfo.environment,
             timeout: Duration = .seconds(900),
+            retries: Int? = nil,
             log: @escaping @Sendable (String) -> Void = { _ in }
         ) {
             self.cli = cli
@@ -71,6 +76,7 @@ extension AgentCLI {
             self.locate = locate ?? { await cli.executable(identity: identity) }
             self.environment = environment
             self.timeout = timeout
+            self.retries = retries
             self.log = log
         }
 
@@ -144,7 +150,14 @@ extension AgentCLI {
             log("LLM request through \(cli.name), model \(model.isEmpty ? "default" : model), reasoning \(reasoning?.rawValue ?? "default"), \(input.utf8.count) bytes")
             let result = try await run(
                 executable,
-                cli.arguments(model: model, reasoning: reasoning, folder: place.folder, identity: identity, timeout: timeout),
+                cli.arguments(
+                    model: model,
+                    reasoning: reasoning,
+                    folder: place.folder,
+                    identity: identity,
+                    timeout: timeout,
+                    retries: retries
+                ),
                 in: place,
                 input: cli.standardInput(input),
                 timeout: timeout

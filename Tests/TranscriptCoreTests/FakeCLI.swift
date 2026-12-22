@@ -96,11 +96,19 @@ final class FakeCLI {
     func runner(
         identity: AppIdentity = testIdentity,
         environment: [String: String] = ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()],
-        timeout: Duration = .seconds(30)
+        timeout: Duration = .seconds(30),
+        retries: Int? = nil
     ) -> AgentCLI.Runner {
         let executable = executable
         guard let cli = AgentCLI(rawValue: executable.lastPathComponent) else { fatalError("not an agent CLI") }
-        return AgentCLI.Runner(cli, identity: identity, locate: { executable }, environment: environment, timeout: timeout)
+        return AgentCLI.Runner(
+            cli,
+            identity: identity,
+            locate: { executable },
+            environment: environment,
+            timeout: timeout,
+            retries: retries
+        )
     }
 
     static func prints(_ text: String, exit status: Int32 = 0) -> String {

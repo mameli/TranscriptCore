@@ -267,7 +267,8 @@ public enum AgentCLI: String, CaseIterable, Sendable {
         reasoning: ReasoningEffort?,
         folder: URL,
         identity: AppIdentity,
-        timeout: Duration = .seconds(900)
+        timeout: Duration = .seconds(900),
+        retries: Int? = nil
     ) -> [String] {
         let model = model.trimmingCharacters(in: .whitespaces)
         switch self {
@@ -329,12 +330,13 @@ public enum AgentCLI: String, CaseIterable, Sendable {
             return arguments
         case .mu:
             let seconds = max(1, Int((timeout / .seconds(1)).rounded(.up)))
-            // Retries are disabled inside Mu so the host app's ChatClient retry policy stays in control.
             var arguments = [
                 "--no-tools", "--no-session", "--no-config", "--jsonl",
-                "--timeout", String(seconds), "--retries", "0",
+                "--timeout", String(seconds),
                 "--system-prompt", identity.systemPrompt,
             ]
+            // Leave Mu's default retries unless the host app explicitly overrides them (e.g. 0 for short interactive budgets).
+            if let retries { arguments += ["--retries", String(max(0, retries))] }
             if !model.isEmpty { arguments += ["--model", model] }
             if let reasoning { arguments += ["--reasoning", reasoning == .off ? "off" : reasoning.rawValue] }
             return arguments

@@ -79,7 +79,7 @@ struct AgentCLITests {
         #expect(fake.calls[1].value(after: "--thinking") == "medium")
     }
 
-    @Test("Mu passes --retries 0, propagates finish_reason, maps exit 3 to notSignedIn, and lists models")
+    @Test("Mu keeps default retries unless overridden, propagates finish_reason, maps exit 3 to notSignedIn, and lists models")
     func muUnified() async throws {
         let muReply = """
             {"type":"text_delta","text":"## Riepilogo\\n"}
@@ -96,9 +96,17 @@ struct AgentCLITests {
         #expect(reply == "## Riepilogo\nFatto.")
         let run = try #require(fake.calls.first)
         #expect(run.value(after: "--timeout") == "120")
-        #expect(run.value(after: "--retries") == "0")
+        #expect(run.value(after: "--retries") == nil)
+        #expect(!run.arguments.contains("--retries"))
         #expect(run.value(after: "--reasoning") == "low")
         #expect(run.value(after: "--system-prompt") == testIdentity.systemPrompt)
+
+        _ = try await fake.runner(timeout: .seconds(30), retries: 0)
+            .client(model: "copilot/gpt-5.6-luna", reasoning: .low)
+            .complete(Self.prompt)
+        let overrideRun = try #require(fake.calls.last)
+        #expect(overrideRun.value(after: "--timeout") == "30")
+        #expect(overrideRun.value(after: "--retries") == "0")
 
         let rawBody = try #require(await recorder.bodies.first)
         let body = try #require(JSONSerialization.jsonObject(with: rawBody) as? [String: Any])
